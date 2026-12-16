@@ -721,7 +721,7 @@
       var tot = b[b.length - 1], its = [];
       b.forEach(function (x) { if (isTot(x)) return;
         var f = String(x[13] || '').trim();
-        its.push([String(x[7] || '').trim(), String(x[6] || '').trim(), String(x[4] || '').trim(), String(x[5] || '').trim(), String(x[3] || '').trim(), String(x[8] || '').trim(), String(x[9] || '').trim(), String(x[10] || '').trim().toLowerCase(), f, achaFoto(f)]); });
+        its.push([String(x[7] || '').trim(), String(x[6] || '').trim(), String(x[4] || '').trim(), String(x[5] || '').trim(), String(x[3] || '').trim(), String(x[8] || x[12] || '').trim(), String(x[9] || '').trim(), String(x[10] || '').trim().toLowerCase(), f, achaFoto(f), String(x[11] || '').trim()]); });
       return { n: nomeBloco(b), c: String(b[0][1] || '').trim(), t: String(tot[8] || '').trim(), i: its };
     });
   }
@@ -741,7 +741,7 @@
     d.i.forEach(function (x, k) {
       var cor = CF[x[7]] || '#eee';
       h += '<div class="vc" data-k="' + k + '"><div class="ph">' + (x[8] ? 'carregando' : 'sem foto') + '</div><div class="vt"><b>' + esc(x[0]) + '</b><br>'
-        + esc([x[1], x[2] ? 'tam ' + x[2] : '', x[3], x[4] ? 'qtd ' + x[4] : '', x[5]].filter(Boolean).join(' · '))
+        + (x[10] ? '<br><span style="font-weight:bold;color:#7a1f3d">Cód ' + esc(x[10]) + '</span>' : '') + '<br>' + esc([x[1], x[2] ? 'tam ' + x[2] : '', x[3], x[4] ? 'qtd ' + x[4] : '', x[5]].filter(Boolean).join(' · '))
         + (x[6] ? '<br><span style="color:#b00">' + esc(x[6]) + '</span>' : '') + '<br><span class="cf" style="background:' + cor + '">' + esc(x[7].toUpperCase() || '—') + '</span></div></div>';
     });
     h += '<div class="vtot">TOTAL ' + esc(d.t) + '</div></div>';
