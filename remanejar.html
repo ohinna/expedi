@@ -116,7 +116,7 @@
       <label class="chk"><input type="radio" name="modo" value="lib" checked> Liberadas (tudo resolvido: BR, ENT ou NOK)</label>
       <label class="chk"><input type="radio" name="modo" value="par"> Parciais: pode faltar até <input type="number" id="nOn" value="1" min="0" max="20" style="width:56px"> online(s) e até <input type="number" id="nIa" value="0" min="0" max="20" style="width:56px"> IA e até <input type="number" id="nOk" value="0" min="0" max="20" style="width:56px"> OK</label>
       <label class="chk"><input type="radio" name="modo" value="br"> Só quem está com tudo BR</label>
-      <label class="chk"><input type="radio" name="modo" value="todas"> Todas as clientes, menos as que o pedido é só aquelas palavras da lista (aniversariante, crédito, pago sinal...)</label>
+      <label class="chk"><input type="radio" name="modo" value="todas"> Todas as clientes, menos as que são só ENT ou só aquelas palavras da lista (aniversariante, crédito, pago sinal...)</label>
       <div class="ctl"><div><label>Palavras que não contam como BR (separe com vírgula). Cliente só com isso não imprime.</label><input type="text" id="kw" value="aniversariante, credito, pago sinal" size="50"></div></div>
       <label class="chk"><input type="checkbox" id="instaPrim" checked> INSTA (prioridade de entrega) primeiro</label>
       <label class="chk"><input type="checkbox" id="openPrim"> Pedidos com OPEN (OPENBAG) em prioridade: vêm primeiro</label>
@@ -440,6 +440,7 @@
     var it = b.slice(0, -1), kws = palavras();
     for (var i = 0; i < it.length; i++) {
       var h = semAc(it[i][7]).trim(); if (!h) continue;
+      if (String(it[i][10] || '').trim().toLowerCase() === 'ent') continue;
       if (/nota fiscal|\bnf\b/.test(h)) continue;
       if (kws.some(function (w) { return h.indexOf(w) >= 0; })) continue;
       return true;
