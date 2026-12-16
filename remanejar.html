@@ -151,7 +151,8 @@
 <div id="tab-vis" class="hide">
   <div class="card">
     <h2>Visualizar pedido com fotos</h2>
-    <div class="vb"><input type="search" id="v-q" placeholder="Nome, COD ou final do telefone da cliente..." autocomplete="off"></div>
+    <div class="vb"><input type="search" id="v-q" placeholder="Nome, COD, final do telefone ou código do item..." autocomplete="off"></div>
+    <label class="chk" style="display:block;margin:6px 0;font-size:16px"><input type="checkbox" id="v-sobr" style="width:22px;height:22px;vertical-align:middle"> <b>Mostrar só BR</b></label>
     <div class="st" id="v-st">Carregando...</div>
     <div id="v-lista"></div>
   </div>
@@ -701,6 +702,7 @@
     for (var a = 0; a < ms.length; a++) for (var b = 0; b < ks.length; b++) if (ms[a][ks[b]]) return idDe(ms[a][ks[b]]);
     return '';
   }
+  var CV = Object.assign({}, CF, { ofe: '#E3A66A', sos: '#FBE1E1' });
   var MAPA_PRONTO = null, DATA = [], FONTE = '', VCK = {}; try { VCK = JSON.parse(localStorage.getItem('bz_vck') || '{}'); } catch (e) {}
   var CFG = { apiKey: "AIzaSyCy6NWVuvC1nVsX5fV53b9DpmKqFzwI2tc", authDomain: "ir-atras.firebaseapp.com", projectId: "ir-atras", storageBucket: "ir-atras.firebasestorage.app", messagingSenderId: "427877333576", appId: "1:427877333576:web:981459abeaad210fa5b67d" };
   var AUTHP = null;
@@ -747,14 +749,22 @@
       var nome = semAc(d.n);
       return num ? (nome.slice(-q.length) === q || d.c === q) : tk.every(function (t) { return nome.indexOf(t) >= 0; });
     });
-    $('v-st').textContent = ach.length + ' cliente(s).';
-    out.innerHTML = ach.slice(0, 30).map(function (d) { return '<button class="vl" data-v="' + DATA.indexOf(d) + '"><b>' + esc(d.n) + '</b> <span style="color:#888">COD ' + esc(d.c) + ' · ' + d.i.length + ' itens</span></button>'; }).join('');
+    var hits = [];
+    if (num && q.length >= 3) DATA.forEach(function (d, di) { d.i.forEach(function (x, k) { if (x[10] && (x[10] === q || (q.length >= 4 && x[10].indexOf(q) >= 0))) hits.push([di, k]); }); });
+    $('v-st').textContent = ach.length + ' cliente(s)' + (num ? ' · ' + hits.length + ' item(ns) com esse código' : '') + '.';
+    var hh = hits.slice(0, 30).map(function (h) { var d = DATA[h[0]], x = d.i[h[1]]; return '<button class="vl" data-v="' + h[0] + '" data-k="' + h[1] + '" style="background:' + (CV[x[7]] || '#fff') + '"><b>' + esc(x[0]) + '</b><br><span style="color:#555">Cód ' + esc(x[10]) + ' · ' + esc(d.n) + ' · ' + esc(x[7].toUpperCase()) + '</span></button>'; }).join('');
+    out.innerHTML = hh + ach.slice(0, 30).map(function (d) { return '<button class="vl" data-v="' + DATA.indexOf(d) + '"><b>' + esc(d.n) + '</b> <span style="color:#888">COD ' + esc(d.c) + ' · ' + d.i.length + ' itens</span></button>'; }).join('');
   }
-  function vPedido(d) {
+  var CUR = null;
+  function vPedido(d, semRolar, foco) {
+    CUR = d; foco = (foco == null ? -1 : foco); var SOBR = $('v-sobr').checked;
     var h = '<div class="card"><h2>' + esc(d.n) + ' <small style="color:#888">COD ' + esc(d.c) + '</small></h2><div class="st" id="v-fs">Buscando as fotos...</div>';
+    var nBr = d.i.filter(function (x) { return x[7] === 'br'; }).length;
+    if (SOBR) h += '<div class="st"><b>' + nBr + ' item(ns) BR</b> de ' + d.i.length + '</div>';
     d.i.forEach(function (x, k) {
-      var cor = CF[x[7]] || '#eee', bg = (x[7] === 'ok' || x[7] === 'br') ? CF[x[7]] : '#fff', br = x[7] === 'br', ck = br && VCK[d.c + '|' + k + '|' + x[0]];
-      h += '<div class="vc' + (ck ? ' feito' : '') + '" data-k="' + k + '" style="background:' + bg + '">'
+      if (SOBR && x[7] !== 'br' && k !== foco) return;
+      var cor = CV[x[7]] || '#eee', bg = x[7] === 'ia' ? '#fff' : (CV[x[7]] || '#fff'), br = x[7] === 'br', ck = br && VCK[d.c + '|' + k + '|' + x[0]];
+      h += '<div class="vc' + (ck ? ' feito' : '') + '" data-k="' + k + '" style="background:' + bg + (k === foco ? ';outline:4px solid #7a1f3d' : '') + '">'
         + (br ? '<input type="checkbox" class="vck" data-key="' + esc(d.c + '|' + k + '|' + x[0]) + '"' + (ck ? ' checked' : '') + '>' : '') + '<div class="ph">' + (x[8] ? 'carregando' : 'sem foto') + '</div><div class="vt"><b>' + esc(x[0]) + '</b><br>'
         + (x[10] ? '<br><span style="font-weight:bold;color:#7a1f3d">Cód ' + esc(x[10]) + '</span>' : '') + '<br>' + esc([x[1], x[2] ? 'tam ' + x[2] : '', x[3], x[4] ? 'qtd ' + x[4] : '', x[5]].filter(Boolean).join(' · '))
         + (x[6] ? '<br><span style="color:#b00">' + esc(x[6]) + '</span>' : '') + '<br><span class="cf" style="background:' + cor + '">' + esc(x[7].toUpperCase() || '—') + '</span></div></div>';
@@ -773,7 +783,8 @@
       });
       $('v-fs').textContent = erro || (n + ' de ' + tot + ' fotos encontradas.');
     });
-    $('v-ped').scrollIntoView({ behavior: 'smooth' });
+    if (foco >= 0) { var fe = document.querySelector('#v-ped .vc[data-k="' + foco + '"]'); if (fe) fe.scrollIntoView({ block: 'center' }); }
+    else if (!semRolar) $('v-ped').scrollIntoView({ behavior: 'smooth' });
   }
   /* Publicar (PC) / carregar publicado (celular) — usa o mesmo Firebase do app, coleção config */
   function publicar() {
@@ -818,9 +829,14 @@
     try { localStorage.setItem('bz_vck', JSON.stringify(VCK)); } catch (er) {}
     c.closest('.vc').classList.toggle('feito', c.checked);
   });
+  try { $('v-sobr').checked = localStorage.getItem('bz_sobr') === '1'; } catch (e) {}
+  $('v-sobr').addEventListener('change', function () { try { localStorage.setItem('bz_sobr', this.checked ? '1' : '0'); } catch (e) {} if (CUR) vPedido(CUR, true); });
   $('v-q').addEventListener('input', vLista);
   $('v-pub').addEventListener('click', publicar);
-  $('v-lista').addEventListener('click', function (e) { var bt = e.target.closest('.vl'); if (bt) vPedido(DATA[+bt.getAttribute('data-v')]); });
+  $('v-lista').addEventListener('click', function (e) {
+    var bt = e.target.closest('.vl'); if (!bt) return;
+    var k = bt.getAttribute('data-k'); vPedido(DATA[+bt.getAttribute('data-v')], false, k === null ? -1 : +k);
+  });
   $('v-ped').addEventListener('click', function (e) { var im = e.target; if (im.tagName === 'IMG' && im.getAttribute('data-id')) { $('vimg').src = 'https://lh3.googleusercontent.com/d/' + im.getAttribute('data-id') + '=w1000'; $('vov').style.display = 'flex'; } });
   document.addEventListener('brlido', function () { setTimeout(function () { DATA = toData(BLOCKS); FONTE = 'planilha deste aparelho'; $('v-pub').disabled = false; vLista(); carregarMapas().then(function () { DATA = toData(BLOCKS); }, function () {}); }, 0); });
   var show = function (k) {
