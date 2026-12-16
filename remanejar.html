@@ -160,7 +160,10 @@
   </div>
   <div class="card" id="card-pub"><h2>Publicar para o celular das meninas</h2>
     <div class="st">No computador: suba o CSV no topo e toque em Publicar. No celular delas é só abrir esta aba, que o pedido e as fotos já aparecem.</div>
+    <label class="chk" style="display:block;margin:6px 0"><input type="checkbox" id="v-auto" checked> Publicar sozinho assim que eu subir a planilha (neste computador)</label>
     <button type="button" id="v-pub" disabled>Publicar pedidos</button>
+    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px"><label style="font-size:13px;color:var(--mut)"><b>Atualizar sozinho:</b> cole o link do script (termina com /exec). O Visualizar passa a ler a aba BR a cada 5 minutos, sem subir CSV.</label>
+    <div class="ctl"><input type="text" id="v-link" placeholder="https://script.google.com/macros/s/.../exec" size="40"><button type="button" id="v-linkb" class="sec" style="background:#fff;color:var(--red);border:1px solid var(--red)">Salvar link</button></div></div>
     <div class="st" id="v-pubst"></div></div>
   <div id="v-ped"></div>
 </div>
@@ -838,6 +841,49 @@
   });
   try { $('v-sobr').checked = localStorage.getItem('bz_sobr') === '1'; } catch (e) {}
   $('v-sobr').addEventListener('change', function () { try { localStorage.setItem('bz_sobr', this.checked ? '1' : '0'); } catch (e) {} if (CUR) vPedido(CUR, true); });
+  /* ===== Atualização automática pela planilha publicada na web (CSV) ===== */
+  var LINK_CSV = 'https://script.google.com/macros/s/AKfycbwi6rOLb-0sBHxo54YYKGgUQeuTlSMu4FyvqLhRkQIZPq7WmvGctw6_0tf-IMBN3FHWIQ/exec', BV = null, TIMER = null;
+  function linkAtual() { var l = ''; try { l = localStorage.getItem('bz_link') || ''; } catch (e) {} return l || LINK_CSV; }
+  function parseCSVv(t) {
+    var r = [], row = [], f = '', q = false, i = 0, c; t = t.replace(/^﻿/, '');
+    for (; i < t.length; i++) { c = t[i];
+      if (q) { if (c == '"') { if (t[i + 1] == '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c == '"') q = true; else if (c == ',') { row.push(f); f = ''; } else if (c == '\n') { row.push(f); r.push(row); row = []; f = ''; } else if (c != '\r') f += c; }
+    if (f !== '' || row.length) { row.push(f); r.push(row); }
+    return r;
+  }
+  function hora() { var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }; return p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function carregarDaPlanilha(silencioso) {
+    var link = linkAtual(); if (!link) return Promise.resolve(false);
+    if (!silencioso) $('v-st').textContent = 'Lendo a planilha...';
+    var url = link + (link.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+    var viaScript = /script\.google\.com|googleusercontent\.com\/macros/.test(link);
+    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return viaScript ? r.json() : r.text(); }).then(function (t) {
+      var rows;
+      if (viaScript) { if (t.erro) throw new Error(t.erro); rows = t.rows || []; } else rows = parseCSVv(t);
+      BV = blocos(rows);
+      if (!BV.length) throw new Error('a planilha veio vazia ou não é a aba BR');
+      var nomeAtual = CUR && CUR.n;
+      DATA = toData(BV); FONTE = 'planilha ao vivo, atualizada às ' + hora();
+      vLista();
+      if (nomeAtual) { var nd = DATA.filter(function (d) { return d.n === nomeAtual; })[0]; if (nd) vPedido(nd, true); }
+      carregarMapas().then(function () { DATA = toData(BV); }, function () {});
+      return true;
+    }).catch(function (e) { if (!DATA.length) $('v-st').textContent = 'Não consegui ler a planilha publicada (' + (e && e.message || e) + ').'; return false; });
+  }
+  function iniciarAuto() {
+    if (TIMER || !linkAtual()) return;
+    TIMER = setInterval(function () { if (!document.hidden) carregarDaPlanilha(true); }, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && linkAtual()) carregarDaPlanilha(true); });
+  }
+  $('v-linkb').addEventListener('click', function () {
+    var l = $('v-link').value.trim();
+    if (l && !/docs\.google\.com\/spreadsheets|script\.google\.com/.test(l)) { alert('Esse link não parece ser do script (termina com /exec) nem de uma planilha publicada.'); return; }
+    try { if (l) localStorage.setItem('bz_link', l); else localStorage.removeItem('bz_link'); } catch (e) {}
+    if (l) { carregarDaPlanilha(false).then(iniciarAuto); } else { $('v-st').textContent = 'Link removido.'; }
+  });
+  try { $('v-link').value = localStorage.getItem('bz_link') || ''; var va = localStorage.getItem('bz_auto'); if (va !== null) $('v-auto').checked = va === '1'; } catch (e) {}
+  $('v-auto').addEventListener('change', function () { try { localStorage.setItem('bz_auto', this.checked ? '1' : '0'); } catch (e) {} });
   $('v-q').addEventListener('input', vLista);
   $('v-pub').addEventListener('click', publicar);
   $('v-lista').addEventListener('click', function (e) {
@@ -845,13 +891,13 @@
     var k = bt.getAttribute('data-k'); vPedido(DATA[+bt.getAttribute('data-v')], false, k === null ? -1 : +k);
   });
   $('v-ped').addEventListener('click', function (e) { var im = e.target; if (im.tagName === 'IMG' && im.getAttribute('data-id')) { $('vimg').src = 'https://lh3.googleusercontent.com/d/' + im.getAttribute('data-id') + '=w1000'; $('vov').style.display = 'flex'; } });
-  document.addEventListener('brlido', function () { setTimeout(function () { DATA = toData(BLOCKS); FONTE = 'planilha deste aparelho'; $('v-pub').disabled = false; vLista(); carregarMapas().then(function () { DATA = toData(BLOCKS); }, function () {}); }, 0); });
+  document.addEventListener('brlido', function () { setTimeout(function () { DATA = toData(BLOCKS); FONTE = 'planilha deste aparelho'; $('v-pub').disabled = false; vLista(); try { if ($('v-auto').checked && !window.matchMedia('(max-width:700px)').matches) setTimeout(publicar, 1500); } catch (e) {} carregarMapas().then(function () { DATA = toData(BLOCKS); }, function () {}); }, 0); });
   var show = function (k) {
     ['rem', 'imp', 'vis'].forEach(function (t) { $('tab-' + t).classList.toggle('hide', t !== k); $('tb-' + t).classList.toggle('on', t === k); });
   };
   $('tb-rem').addEventListener('click', function () { show('rem'); });
   $('tb-imp').addEventListener('click', function () { show('imp'); });
-  $('tb-vis').addEventListener('click', function () { show('vis'); if (!DATA.length) carregarPublicado(); });
+  $('tb-vis').addEventListener('click', function () { show('vis'); if (linkAtual()) { carregarDaPlanilha(!!DATA.length).then(iniciarAuto); } else if (!DATA.length) carregarPublicado(); });
   if (window.matchMedia('(max-width:700px)').matches) $('tb-vis').click();
 })();
 </script>
