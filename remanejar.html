@@ -702,8 +702,21 @@
   }
   var MAPA_PRONTO = null, DATA = [], FONTE = '';
   var CFG = { apiKey: "AIzaSyCy6NWVuvC1nVsX5fV53b9DpmKqFzwI2tc", authDomain: "ir-atras.firebaseapp.com", projectId: "ir-atras", storageBucket: "ir-atras.firebasestorage.app", messagingSenderId: "427877333576", appId: "1:427877333576:web:981459abeaad210fa5b67d" };
-  function fb() { if (typeof firebase === 'undefined') throw new Error('sem internet'); if (!firebase.apps.length) firebase.initializeApp(CFG); return firebase.firestore(); }
-  function comLogin(fn) { return fn().catch(function (e) { if (firebase.auth) return firebase.auth().signInAnonymously().then(fn); throw e; }); }
+  var AUTHP = null;
+  function fb() {
+    if (typeof firebase === 'undefined') throw new Error('sem internet');
+    if (!firebase.apps.length) { firebase.initializeApp(CFG); try { firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {}); } catch (e) {} }
+    return firebase.firestore();
+  }
+  // espera o Firebase lembrar o login salvo antes de ler/gravar
+  function authPronto() {
+    if (AUTHP) return AUTHP;
+    AUTHP = new Promise(function (res) {
+      try { fb(); var t = setTimeout(res, 3000); firebase.auth().onAuthStateChanged(function () { clearTimeout(t); res(); }); } catch (e) { res(); }
+    });
+    return AUTHP;
+  }
+  function comLogin(fn) { return authPronto().then(fn).catch(function (e) { if (firebase.auth) return firebase.auth().signInAnonymously().then(fn); throw e; }); }
   function carregarMapas() {
     if (MAPA_PRONTO) return MAPA_PRONTO;
     try { var db = fb(); } catch (e) { return (MAPA_PRONTO = Promise.reject(e)); }
@@ -772,7 +785,7 @@
       if (cur.length) chunks.push(cur);
       var gravar = function () { var ps = chunks.map(function (c, i) { return db.collection('config').doc('vis_chunk' + i).set({ d: JSON.stringify(c) }); });
         return Promise.all(ps).then(function () { return db.collection('config').doc('vis_meta').set({ t: Date.now(), chunks: chunks.length, clientes: DATA.length }); }); };
-      return gravar().catch(function (e) {
+      return authPronto().then(gravar).catch(function (e) {
         if (!firebase.auth) throw e;
         return firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(gravar);
       });
