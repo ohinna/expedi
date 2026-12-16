@@ -67,14 +67,15 @@
   .vtot{background:#6FA8DC;border-radius:10px;padding:10px;font-weight:bold;margin:8px 0}
   #vov{position:fixed;inset:0;background:#000d;display:none;z-index:99;align-items:center;justify-content:center;padding:10px}#vov img{max-width:100%;max-height:92vh;background:#fff;border-radius:8px}
   @media(max-width:700px){.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:8px;background:#fff;border-top:1px solid #ddd;z-index:50}.tabs button{flex:1;padding:12px 4px}body{padding-bottom:72px}}
+  @media(max-width:700px){#card-csv,#sub-intro,#card-pub{display:none}#tb-vis{order:-1}}
 </style>
 </head>
 <body>
 <main>
   <h1>Bazaar - Remanejar e Imprimir</h1>
-  <p class="sub">Sobe o CSV da aba <b>BR</b> do mês e escolhe a aba: <b>Remanejar</b> (trocas de itens) ou <b>Imprimir</b> (clientes liberadas, de 5 em 5). Nada é alterado na planilha.</p>
+  <p class="sub" id="sub-intro">Sobe o CSV da aba <b>BR</b> do mês e escolhe a aba: <b>Remanejar</b> (trocas de itens) ou <b>Imprimir</b> (clientes liberadas, de 5 em 5). Nada é alterado na planilha.</p>
 
-  <div class="card">
+  <div class="card" id="card-csv">
     <h2>Planilha BR (CSV)</h2>
     <input type="file" id="arq" accept=".csv,text/csv">
     <label class="chk"><input type="checkbox" id="semImp" checked> (Aba Remanejar) Não tirar item de cliente com IMPRESSO marcado</label>
@@ -153,7 +154,7 @@
     <div class="st" id="v-st">Carregando...</div>
     <div id="v-lista"></div>
   </div>
-  <div class="card"><h2>Publicar para o celular das meninas</h2>
+  <div class="card" id="card-pub"><h2>Publicar para o celular das meninas</h2>
     <div class="st">No computador: suba o CSV no topo e toque em Publicar. No celular delas é só abrir esta aba, que o pedido e as fotos já aparecem.</div>
     <button type="button" id="v-pub" disabled>Publicar pedidos</button>
     <div class="st" id="v-pubst"></div></div>
@@ -789,7 +790,12 @@
         var all = []; ds.forEach(function (x) { if (x.exists) all = all.concat(JSON.parse(x.data().d)); });
         DATA = all; var dt = new Date(meta.t); FONTE = 'publicado em ' + dt.toLocaleDateString('pt-BR') + ' ' + dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         vLista(); });
-    }).catch(function (e) { $('v-st').textContent = 'Não consegui buscar (' + (e && e.message || e) + ').'; });
+    }).catch(function (e) {
+      $('v-st').innerHTML = 'Não consegui buscar (' + esc(e && e.message || e) + ').<br><button type="button" id="v-login" style="margin-top:8px">Entrar com Google</button><div style="margin-top:4px">Toque em Entrar com Google e escolha a sua conta. Depois a lista aparece.</div>';
+      $('v-login').onclick = function () {
+        firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(function () { carregarPublicado(); }, function (er) { $('v-st').textContent = 'Não consegui entrar: ' + (er && er.message || er); });
+      };
+    });
   }
   $('v-q').addEventListener('input', vLista);
   $('v-pub').addEventListener('click', publicar);
@@ -802,6 +808,7 @@
   $('tb-rem').addEventListener('click', function () { show('rem'); });
   $('tb-imp').addEventListener('click', function () { show('imp'); });
   $('tb-vis').addEventListener('click', function () { show('vis'); if (!DATA.length) carregarPublicado(); });
+  if (window.matchMedia('(max-width:700px)').matches) $('tb-vis').click();
 })();
 </script>
 </body>
