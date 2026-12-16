@@ -743,7 +743,8 @@
       b.forEach(function (x) { if (isTot(x)) return;
         var f = String(x[13] || '').trim();
         its.push([String(x[7] || '').trim(), String(x[6] || '').trim(), String(x[4] || '').trim(), String(x[5] || '').trim(), String(x[3] || '').trim(), String(x[8] || x[12] || '').trim(), String(x[9] || '').trim(), String(x[10] || '').trim().toLowerCase(), f, achaFoto(f), String(x[11] || '').trim()]); });
-      return { n: nomeBloco(b), c: String(b[0][1] || '').trim(), t: String(tot[8] || '').trim(), i: its };
+      var co = b.some(function (x) { return /correio/i.test(String(x[12] || '') + ' ' + String(x[9] || '')); });
+      return { n: nomeBloco(b), c: String(b[0][1] || '').trim(), t: String(tot[8] || '').trim(), i: its, co: co ? 1 : 0 };
     });
   }
   function vLista() {
@@ -758,12 +759,13 @@
     if (num && q.length >= 3) DATA.forEach(function (d, di) { d.i.forEach(function (x, k) { if (x[10] && (x[10] === q || (q.length >= 4 && x[10].indexOf(q) >= 0))) hits.push([di, k]); }); });
     $('v-st').textContent = ach.length + ' cliente(s)' + (num ? ' · ' + hits.length + ' item(ns) com esse código' : '') + '.';
     var hh = hits.slice(0, 30).map(function (h) { var d = DATA[h[0]], x = d.i[h[1]]; return '<button class="vl" data-v="' + h[0] + '" data-k="' + h[1] + '" style="background:' + (CV[x[7]] || '#fff') + '"><b>' + esc(x[0]) + '</b><br><span style="color:#555">Cód ' + esc(x[10]) + ' · ' + esc(d.n) + ' · ' + esc(x[7].toUpperCase()) + '</span></button>'; }).join('');
-    out.innerHTML = hh + ach.slice(0, 30).map(function (d) { return '<button class="vl" data-v="' + DATA.indexOf(d) + '"><b>' + esc(d.n) + '</b> <span style="color:#888">COD ' + esc(d.c) + ' · ' + d.i.length + ' itens</span></button>'; }).join('');
+    out.innerHTML = hh + ach.slice(0, 30).map(function (d) { return '<button class="vl" data-v="' + DATA.indexOf(d) + '"><b>' + esc(d.n) + '</b> <span style="color:#888">COD ' + esc(d.c) + ' · ' + d.i.length + ' itens</span>' + selo(d) + '</button>'; }).join('');
   }
   var CUR = null;
+  function selo(d) { if (d.co === undefined) return ''; return d.co ? ' <span style="background:#E69138;color:#fff;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:bold;white-space:nowrap">📦 CORREIO</span>' : ' <span style="background:#ddd;color:#444;border-radius:8px;padding:2px 8px;font-size:12px;white-space:nowrap">NÃO é correio</span>'; }
   function vPedido(d, semRolar, foco) {
     CUR = d; foco = (foco == null ? -1 : foco); var SOBR = $('v-sobr').checked;
-    var h = '<div class="card"><h2>' + esc(d.n) + ' <small style="color:#888">COD ' + esc(d.c) + '</small></h2><div class="st" id="v-fs">Buscando as fotos...</div>';
+    var h = '<div class="card"><h2>' + esc(d.n) + ' <small style="color:#888">COD ' + esc(d.c) + '</small>' + selo(d) + '</h2><div class="st" id="v-fs">Buscando as fotos...</div>';
     var nBr = d.i.filter(function (x) { return x[7] === 'br'; }).length;
     if (SOBR) h += '<div class="st"><b>' + nBr + ' item(ns) BR</b> de ' + d.i.length + '</div>';
     d.i.forEach(function (x, k) {
