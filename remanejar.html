@@ -117,6 +117,8 @@
       <label class="chk"><input type="radio" name="modo" value="br"> Só quem está com tudo BR</label>
       <div class="ctl"><div><label>Palavras que não contam como BR (separe com vírgula). Cliente só com isso não imprime.</label><input type="text" id="kw" value="aniversariante, credito, pago sinal" size="50"></div></div>
       <label class="chk"><input type="checkbox" id="instaPrim" checked> INSTA (prioridade de entrega) primeiro</label>
+      <label class="chk"><input type="checkbox" id="openPrim"> Pedidos com OPEN (OPENBAG) em prioridade: vêm primeiro</label>
+      <div class="ctl"><div><label>Ordem de impressão</label><select id="ordem" style="font-size:15px;padding:8px"><option value="pl">De cima pra baixo (ordem da planilha)</option><option value="az">Nome de A a Z</option><option value="za">Nome de Z a A</option></select></div></div>
       <label class="chk"><input type="checkbox" id="pulaImp"> Pular quem já está com o quadradinho IMPRESSO marcado</label>
       <div style="margin-top:12px"><label style="font-size:13px;color:var(--mut)">Adicionar cliente que não está liberada (nome com os 4 números ou N da sacola)</label>
         <div class="ctl"><input type="text" id="addn" list="dl-cli" placeholder="ex: Ana Patulski 7793" size="28"><button id="addb" type="button">Adicionar</button></div>
@@ -471,10 +473,13 @@
       if (pula && /^TRUE$/i.test(String(b[b.length - 1][9]).trim())) return false;
       return true;
     });
-    if ($('instaPrim').checked) {
-      var pr = function (b) { return b.some(function (x) { return /prioridade de entrega/i.test(String(x[9] || '')); }) ? 0 : 1; };
-      sel = sel.map(function (b, i) { return [pr(b), i, b]; }).sort(function (a, c) { return a[0] - c[0] || a[1] - c[1]; }).map(function (z) { return z[2]; });
-    }
+    var temInsta = $('instaPrim').checked, temOpen = $('openPrim').checked, ord = $('ordem').value;
+    var pInsta = function (b) { return b.some(function (x) { return /prioridade de entrega/i.test(String(x[9] || '')); }) ? 0 : 1; };
+    var pOpen = function (b) { return b.some(function (x) { return /open/i.test(String(x[7] || '')); }) ? 0 : 1; };
+    var cmpN = function (a, c) { return semAc(nomeBloco(a)).localeCompare(semAc(nomeBloco(c)), 'pt-BR', { numeric: true }); };
+    sel = sel.map(function (b, i) { return [temInsta ? pInsta(b) : 0, temOpen ? pOpen(b) : 0, i, b]; }).sort(function (a, c) {
+      return (a[0] - c[0]) || (a[1] - c[1]) || (ord === 'az' ? cmpN(a[3], c[3]) : ord === 'za' ? -cmpN(a[3], c[3]) : 0) || (a[2] - c[2]);
+    }).map(function (z) { return z[3]; });
     LOTES = [];
     for (var i = 0; i < sel.length; i += tam) LOTES.push(sel.slice(i, i + tam));
     $('extras').innerHTML = EXTRAS.map(function (n, i) { return '<span style="display:inline-block;background:#fdf3f0;border-radius:8px;padding:5px 8px;margin:0 6px 6px 0;font-size:13px">' + esc(n) + ' <a href="#" data-x="' + i + '" style="color:#b00020;text-decoration:none">✕</a></span>'; }).join('');
@@ -616,7 +621,7 @@
   $('limpa').addEventListener('click', function () { if (confirm('Voltar a mostrar todas as clientes já impressas?')) { PRINTED = {}; try { localStorage.removeItem('bz_printed'); } catch (x) {} montar(); } });
   $('pulaImp').addEventListener('change', montar);
   document.querySelectorAll('input[name=modo]').forEach(function (r) { r.addEventListener('change', montar); });
-  ['nOn', 'nIa', 'nOk', 'kw'].forEach(function (id) { $(id).addEventListener('input', montar); }); $('instaPrim').addEventListener('change', montar);
+  ['nOn', 'nIa', 'nOk', 'kw'].forEach(function (id) { $(id).addEventListener('input', montar); }); $('instaPrim').addEventListener('change', montar); $('openPrim').addEventListener('change', montar); $('ordem').addEventListener('change', montar);
 
   function renderFeitas() {
     var nomes = Object.keys(PRINTED);
