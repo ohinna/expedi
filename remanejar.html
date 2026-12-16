@@ -560,9 +560,16 @@
         var mv = seq[sl - 5]; seq.splice(sl - 5, 1); seq.splice(seq.length - 1, 0, mv);
       }
       var y = quebra ? M : Math.max(M, (PH - total) / 2);
+      var totPg = 1; seq.forEach(function (z) { if (z < 0) totPg++; }); var pgAtual = 1;
+      var marcaPg = function () {
+        if (totPg < 2) return;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(0, 0, 0);
+        doc.text(pgAtual + '/' + totPg, PW - M, M - 14, { align: 'right' });
+      };
+      marcaPg();
       doc.setLineWidth(0.4); doc.setLineDashPattern([2, 1.5], 0); doc.setDrawColor(102, 102, 102);
       seq.forEach(function (ri) {
-        if (ri < 0) { doc.addPage('a4', 'landscape'); y = M; return; }
+        if (ri < 0) { doc.addPage('a4', 'landscape'); y = M; pgAtual++; doc.setLineWidth(0.4); doc.setLineDashPattern([2, 1.5], 0); doc.setDrawColor(102, 102, 102); marcaPg(); return; }
         var r = linhas[ri];
         var tot = ri === linhas.length - 1 && ri > 0, hd = ri === 0;
         var k = hd || tot ? '' : String(b[ri - 1][10] || '').trim().toLowerCase();
