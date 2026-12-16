@@ -79,6 +79,7 @@
   <div class="card" id="card-csv">
     <h2>Planilha BR (CSV)</h2>
     <input type="file" id="arq" accept=".csv,text/csv">
+    <div class="st" id="lnk"></div><button type="button" id="lnkb" class="sec" style="margin:4px 0">Atualizar da planilha agora</button>
     <label class="chk"><input type="checkbox" id="semImp" checked> (Aba Remanejar) Não tirar item de cliente com IMPRESSO marcado</label>
     <div class="st" id="st">No Google Planilhas: Arquivo &gt; Fazer download &gt; Valores separados por vírgula (.csv), com a aba BR aberta.</div>
   </div>
@@ -254,19 +255,16 @@
 
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
-  function rodar() {
-    var f = $('arq').files[0]; if (!f) return;
+  function processar(rows, nome, fonte) {
     $('st').className = 'st'; $('st').textContent = 'Lendo a planilha...';
-    var r = new FileReader();
-    r.onload = function () {
+    {
       try {
-        var rows = parseCSV(String(r.result).replace(/^﻿/, ''));
         var h = rows[3] || [];
         if (String(h[0]).trim().toUpperCase() !== 'CLIENTE' || String(h[10]).trim().toUpperCase() !== 'CONF')
           throw new Error('Essa não parece a aba BR (o cabeçalho da linha 4 deveria ter CLIENTE na coluna A e CONF na coluna K).');
-        window.__ROWS = rows; document.dispatchEvent(new Event('brlido'));
+        window.__ROWS = rows; window.__FONTE = fonte; document.dispatchEvent(new Event('brlido'));
         var res = calcular(rows, $('semImp').checked);
-        PLAN = res.plan; LIBS = res.libs; ULTIMO = f.name;
+        PLAN = res.plan; LIBS = res.libs; ULTIMO = nome;
         var nt = 0; res.plan.forEach(function (p) { nt += p.pick.length; });
         $('n-lib').textContent = res.nLib; $('n-cli').textContent = res.plan.length; $('n-tr').textContent = nt;
         var h2 = '';
@@ -284,11 +282,30 @@
         $('n-lib2').textContent = res.libs.length; $('res2').classList.remove('hide');
         $('st').className = 'st ok'; $('st').textContent = 'Pronto: ' + res.plan.length + ' clientes ficam liberadas com ' + nt + ' trocas.';
       } catch (e) { $('st').className = 'st err'; $('st').textContent = 'Erro: ' + e.message; $('res').classList.add('hide'); $('res2').classList.add('hide'); }
-    };
+    }
+  }
+  function rodar() {
+    var f = $('arq').files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { processar(parseCSV(String(r.result).replace(/^﻿/, '')), f.name, 'csv'); };
     r.readAsText(f, 'utf-8');
   }
+  var BZ_LINK = 'https://script.google.com/macros/s/AKfycbwi6rOLb-0sBHxo54YYKGgUQeuTlSMu4FyvqLhRkQIZPq7WmvGctw6_0tf-IMBN3FHWIQ/exec';
+  function linkTopo() { var l = ''; try { l = localStorage.getItem('bz_link') || ''; } catch (e) {} return l || BZ_LINK; }
+  function lerDoGoogle() {
+    var link = linkTopo(); if (!link) return;
+    $('lnk').textContent = 'Lendo a planilha do Google...';
+    fetch(link + (link.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
+      if (j.erro) throw new Error(j.erro);
+      var d = new Date(), pz = function (n) { return ('0' + n).slice(-2); };
+      $('lnk').textContent = 'Ligada ao Google: ' + (j.planilha || '') + ' / ' + (j.aba || '') + ' (lida às ' + pz(d.getHours()) + ':' + pz(d.getMinutes()) + ')';
+      processar(j.rows, (j.aba || 'planilha ao vivo'), 'link');
+    }).catch(function (e) { $('lnk').textContent = 'Não consegui ler a planilha do Google (' + (e && e.message || e) + '). Escolha o CSV abaixo.'; });
+  }
   $('arq').addEventListener('change', rodar);
-  $('semImp').addEventListener('change', rodar);
+  $('semImp').addEventListener('change', function () { if ($('arq').files[0]) rodar(); else if (window.__ROWS) processar(window.__ROWS, ULTIMO, window.__FONTE || 'csv'); });
+  $('lnkb').addEventListener('click', lerDoGoogle);
+  lerDoGoogle();
 
   // ---------- PDF ----------
   $('pdf').addEventListener('click', function () {
@@ -898,7 +915,7 @@
     var k = bt.getAttribute('data-k'); vPedido(DATA[+bt.getAttribute('data-v')], false, k === null ? -1 : +k);
   });
   $('v-ped').addEventListener('click', function (e) { var im = e.target; if (im.tagName === 'IMG' && im.getAttribute('data-id')) { $('vimg').src = 'https://lh3.googleusercontent.com/d/' + im.getAttribute('data-id') + '=w1000'; $('vov').style.display = 'flex'; } });
-  document.addEventListener('brlido', function () { setTimeout(function () { DATA = toData(BLOCKS); FONTE = 'planilha deste aparelho'; $('v-pub').disabled = false; vLista(); try { if ($('v-auto').checked && !window.matchMedia('(max-width:700px)').matches) setTimeout(publicar, 1500); } catch (e) {} carregarMapas().then(function () { DATA = toData(BLOCKS); }, function () {}); }, 0); });
+  document.addEventListener('brlido', function () { setTimeout(function () { DATA = toData(BLOCKS); FONTE = window.__FONTE === 'link' ? 'planilha ao vivo' : 'planilha deste aparelho'; $('v-pub').disabled = false; vLista(); try { if (window.__FONTE !== 'link' && $('v-auto').checked && !window.matchMedia('(max-width:700px)').matches) setTimeout(publicar, 1500); } catch (e) {} carregarMapas().then(function () { DATA = toData(BLOCKS); }, function () {}); }, 0); });
   var show = function (k) {
     ['rem', 'imp', 'vis'].forEach(function (t) { $('tab-' + t).classList.toggle('hide', t !== k); $('tb-' + t).classList.toggle('on', t === k); });
   };
