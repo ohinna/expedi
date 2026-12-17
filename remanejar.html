@@ -775,7 +775,7 @@
         return Promise.all(p).then(function (ds) { var o = {}; ds.forEach(function (x) { if (x.exists && x.data().map) Object.assign(o, JSON.parse(x.data().map)); }); return o; }); }
       return d.map ? JSON.parse(d.map) : {}; }); }
     function tudo() { return Promise.all([um('fotos'), um('fotos_br')]).then(function (a) { MAPAF = { usa: a[0], br: a[1] }; }); }
-    MAPA_PRONTO = comLogin(tudo);
+    MAPA_PRONTO = comLogin(tudo); MAPA_PRONTO.catch(function () { MAPA_PRONTO = null; });
     return MAPA_PRONTO;
   }
   function toData(blocks) {
@@ -829,7 +829,13 @@
         im.onload = function () { ph.replaceWith(im); }; im.onerror = function () { ph.textContent = 'foto não abriu'; };
         im.src = 'https://lh3.googleusercontent.com/d/' + id + '=w300';
       });
-      $('v-fs').textContent = erro || (n + ' de ' + tot + ' fotos encontradas.');
+      var vz = !Object.keys(MAPAF.br || {}).length && !Object.keys(MAPAF.usa || {}).length;
+      if (erro || (vz && tot)) {
+        $('v-fs').innerHTML = 'As fotos não carregaram neste celular (precisa entrar com o Google).<br><button type="button" id="v-flogin" style="margin-top:6px">Entrar com Google</button>';
+        $('v-flogin').onclick = function () {
+          firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(function () { MAPA_PRONTO = null; vPedido(d, true); }, function (er) { $('v-fs').textContent = 'Não consegui entrar: ' + (er && er.message || er); });
+        };
+      } else $('v-fs').textContent = n + ' de ' + tot + ' fotos encontradas.';
     });
     if (foco >= 0) { var fe = document.querySelector('#v-ped .vc[data-k="' + foco + '"]'); if (fe) fe.scrollIntoView({ block: 'center' }); }
     else if (!semRolar) $('v-ped').scrollIntoView({ behavior: 'smooth' });
